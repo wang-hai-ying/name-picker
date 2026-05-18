@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课堂随机抽签</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+  color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+}
+.container{text-align:center;padding:30px;max-width:600px;width:100%;}
+h1{font-size:2em;background:linear-gradient(90deg,#f7971e,#ffd200);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px;}
+.sub{color:#888;margin-bottom:30px;font-size:14px;}
+
+.picker-box{
+  background:rgba(255,255,255,0.04);border-radius:24px;padding:50px 30px;
+  border:1px solid rgba(255,255,255,0.08);min-height:200px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  margin-bottom:25px;position:relative;overflow:hidden;
+}
+
+.name-display{
+  font-size:4em;font-weight:bold;
+  background:linear-gradient(90deg,#f7971e,#ffd200,#4fc3f7);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;min-height:100px;display:flex;align-items:center;
+  transition:all 0.05s;
+}
+
+.rolling .name-display{animation:flash 0.08s linear infinite;}
+@keyframes flash{0%,100%{opacity:1;}50%{opacity:0.7;}}
+
+.picked .name-display{
+  animation:bounceIn 0.5s ease;
+  background:linear-gradient(90deg,#f7971e,#ff6a00);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;font-size:4.5em;
+}
+@keyframes bounceIn{
+  0%{transform:scale(0.3);opacity:0;}
+  50%{transform:scale(1.1);}
+  70%{transform:scale(0.9);}
+  100%{transform:scale(1);opacity:1;}
+}
+
+.picked .picker-box{
+  border-color:rgba(247,151,30,0.4);
+  box-shadow:0 0 60px rgba(247,151,30,0.15);
+  transition:all 0.5s;
+}
+
+.info-row{
+  display:flex;gap:20px;justify-content:center;margin-bottom:10px;
+  color:#777;font-size:13px;
+}
+.info-row span{color:#aaa;}
+
+.btn{
+  padding:16px 48px;font-size:1.1em;border:none;border-radius:14px;
+  cursor:pointer;font-weight:bold;font-family:inherit;
+  background:linear-gradient(135deg,#f7971e,#ff6a00);
+  color:#fff;transition:all 0.3s;letter-spacing:2px;
+  position:relative;overflow:hidden;
+}
+.btn:hover:not(:disabled){opacity:0.85;transform:translateY(-2px);box-shadow:0 8px 30px rgba(247,151,30,0.3);}
+.btn:active:not(:disabled){transform:scale(0.97);}
+.btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+.history{margin-top:20px;color:#666;font-size:13px;line-height:2;}
+.history span{display:inline-block;background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:5px;margin:2px 3px;color:#aaa;}
+
+.confetti{position:fixed;pointer-events:none;z-index:999;}
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <h1>🎯 课堂随机抽签</h1>
+  <div class="sub">六下数学 — 共 <span id="totalCount">0</span> 人</div>
+
+  <div class="picker-box">
+    <div class="name-display" id="nameDisplay">准备开始</div>
+  </div>
+
+  <div class="info-row">
+    已抽 <span id="pickedCount">0</span> 人 <span style="margin:0 10px;">|</span> 剩余 <span id="remainCount">0</span> 人
+  </div>
+
+  <button class="btn" id="pickBtn" onclick="startPick()">🎲 开始抽签</button>
+
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+const names=[
+  '马豪伟','尹泽朗','石昊峰','安世泽','吴文骏','吴恒睿','余锦诚',
+  '张家睿','陆艺天','陈思衡','邵子骐','周子翼','房逸晨','赵天麟',
+  '胡喆棽','侯圣宸','奚梓豪','康家苇','韩昊晨','蔡谨恒',
+  '王思菡','王铃吟','石珺','刘若茜','孙欣妍','李梓欣',
+  '连逸萱','吴文嘉','何栩宜','陈伊灵','罗诚琳',
+  '赵彬羽','施雅涵','洪和悦','凌小田','唐梓芸','笪懿安',
+  '阎馨妤','蔡清仪'
+];
+
+let remaining=[...names];
+let picked=[];
+let isRolling=false;
+let rollTimer=null;
+
+document.getElementById('totalCount').textContent=names.length;
+document.getElementById('remainCount').textContent=remaining.length;
+
+function startPick(){
+  if(isRolling)return;
+  if(remaining.length===0){
+    alert('所有同学都已被抽中！点击右上角重置。');
+    return;
+  }
+
+  isRolling=true;
+  const btn=document.getElementById('pickBtn');
+  btn.disabled=true;
+  btn.textContent='🎰 抽选中...';
+  document.getElementById('app').classList.add('rolling');
+  document.getElementById('app').classList.remove('picked');
+
+  // Roll through names with acceleration
+  let count=0;
+  const totalRolls=30;
+  let delay=30;
+
+  function roll(){
+    if(count>=totalRolls){
+      // Pick the winner
+      const idx=Math.floor(Math.random()*remaining.length);
+      const winner=remaining[idx];
+      remaining.splice(idx,1);
+      picked.push(winner);
+
+      document.getElementById('nameDisplay').textContent=winner;
+      document.getElementById('app').classList.remove('rolling');
+      document.getElementById('app').classList.add('picked');
+      document.getElementById('pickedCount').textContent=picked.length;
+      document.getElementById('remainCount').textContent=remaining.length;
+      btn.textContent='🎲 再抽一个';
+      btn.disabled=false;
+      isRolling=false;
+
+      // Confetti
+      spawnConfetti();
+
+      // Update history
+      updateHistory();
+      return;
+    }
+
+    count++;
+    // Speed up near the end
+    if(count>20)delay+=count*3;
+    else if(count>10)delay=50+count*4;
+
+    const randIdx=Math.floor(Math.random()*remaining.length);
+    document.getElementById('nameDisplay').textContent=remaining[randIdx];
+    rollTimer=setTimeout(roll,delay);
+  }
+  roll();
+}
+
+function updateHistory(){
+  const h=document.getElementById('history');
+  if(picked.length===0){h.innerHTML='';return;}
+  h.innerHTML='<div style="margin-bottom:6px;color:#888;">📋 已抽中：</div>'+picked.map((n,i)=>`<span>${i+1}. ${n}</span>`).join('');
+}
+
+// Confetti
+function spawnConfetti(){
+  const colors=['#f7971e','#ffd200','#4fc3f7','#ff6a00','#81c784','#ff4081'];
+  for(let i=0;i<60;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.left=Math.random()*100+'%';
+    el.style.top=-10+Math.random()*20+'%';
+    el.style.width=6+Math.random()*8+'px';
+    el.style.height=6+Math.random()*12+'px';
+    el.style.background=colors[Math.floor(Math.random()*colors.length)];
+    el.style.borderRadius=Math.random()>0.5?'50%':'2px';
+    el.style.transform='rotate('+Math.random()*360+'deg)';
+    el.style.animation='fall '+(2+Math.random()*3)+'s ease-out forwards';
+    el.style.animationDelay=Math.random()*0.5+'s';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),3500);
+  }
+}
+</script>
+</body>
+</html>
