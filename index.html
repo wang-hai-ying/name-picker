@@ -159,8 +159,8 @@ function startPick(){
   document.getElementById('app').classList.add('rolling');
   document.getElementById('app').classList.remove('picked');
 
-  let count=0;const totalRolls=28;
-  let delay=30;
+  let count=0;const totalRolls=18;
+  let delay=25;
   function roll(){
     if(count>=totalRolls){
       const idx=Math.floor(Math.random()*remaining.length);
@@ -180,8 +180,8 @@ function startPick(){
       return;
     }
     count++;
-    if(count>18)delay+=count*4;
-    else if(count>8)delay=50+count*5;
+    if(count>12)delay+=count*8;
+    else if(count>6)delay=40+count*6;
     document.getElementById('nameDisplay').textContent=remaining[Math.floor(Math.random()*remaining.length)];
     rollTimer=setTimeout(roll,delay);
   }
